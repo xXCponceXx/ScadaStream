@@ -1,0 +1,62 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+enum DeviceStatus {
+  ONLINE
+  OFFLINE
+  MAINTENANCE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(OPERATOR)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  devices   Device[]
+
+  @@map("users")
+}
+
+model Device {
+  id           String       @id @default(uuid())
+  name         String
+  serialNumber String       @unique
+  type         String       // Ej: "FlowMeter", "PLC-Gateway", "TempSensor"
+  status       DeviceStatus @default(OFFLINE)
+  location     String?      // Ubicación física en la planta o coordenadas
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  telemetries  Telemetry[]
+
+  @@map("devices")
+}
+
+model Telemetry {
+  id        String   @id @default(uuid())
+  payload   Json     // Estructura dinámica JSONB para variables industriales del sensor
+  timestamp DateTime @default(now())
+  
+  deviceId  String
+  device    Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, timestamp]) // Índice compuesto crucial para consultas de series temporales rápidas
+  @@map("telemetries")
+}
